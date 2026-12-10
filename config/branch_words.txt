@@ -1,0 +1,29 @@
+# Branch, division, office, and organizational noise words (one per line).
+# Removed for matching purposes when trailing or after legal suffixes.
+
+BRANCH
+DIVISION
+DIV
+DEP
+DEPT
+DEPARTMENT
+OFFICE
+OFFICES
+TERMINAL
+WAREHOUSE
+HUB
+STATION
+CENTER
+CENTRE
+UNIT
+BUREAU
+REPRESENTATIVE
+REP
+LIAISON
+SUBSIDIARY
+HEADQUARTERS
+HQ
+BUS DEP
+BUSINESS DIVISION
+OVERSEAS BUSINESS DIVISION
+

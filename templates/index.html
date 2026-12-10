@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parent Name Extractor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1>Parent Name Extractor</h1>
+        <p class="subtitle">Extract canonical parent company names from freight forwarder &amp; logistics agent lists</p>
+      </div>
+      <div class="privacy-badge" title="All data stays on your local network">
+        <span class="dot"></span> 100% Local Processing
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBanner" class="error-banner hidden" role="alert">
+      <span id="errorMessage"></span>
+      <button type="button" id="closeErrorBtn" aria-label="Dismiss error">&times;</button>
+    </div>
+
+    <section class="card setup-card">
+      <div class="upload-grid">
+        <!-- 1. Agent File Upload -->
+        <div class="field-group">
+          <label class="field-label" for="mainFileInput">1. Upload Agent / Customer File (.xlsx, .xls, .csv)</label>
+          <div id="mainDropZone" class="drop-zone">
+            <input type="file" id="mainFileInput" accept=".xlsx,.xls,.csv" />
+            <div class="drop-zone-text">
+              <strong id="mainFileName">Choose a file or drag &amp; drop here</strong>
+              <span id="mainFileMeta" class="muted">Supports multi-sheet Excel &amp; CSV (50,000+ rows)</span>
+            </div>
+          </div>
+
+          <div id="fileSelectors" class="selectors-row hidden">
+            <div class="select-box" id="sheetSelectWrap">
+              <label for="sheetSelect">Sheet</label>
+              <select id="sheetSelect"></select>
+            </div>
+            <div class="select-box">
+              <label for="columnSelect">Agent Name Column <span class="auto-tag" id="autoColTag">Auto-detected</span></label>
+              <select id="columnSelect"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Optional Master List Upload -->
+        <div class="field-group">
+          <label class="field-label" for="masterFileInput">2. Optional: Master Group List (.xlsx, .xls, .csv, .txt)</label>
+          <div id="masterDropZone" class="drop-zone drop-zone-secondary">
+            <input type="file" id="masterFileInput" accept=".xlsx,.xls,.csv,.txt" />
+            <div class="drop-zone-text">
+              <strong id="masterFileName">Upload official parent group names (optional)</strong>
+              <span id="masterFileMeta" class="muted">Matches to master first; falls back to discovery for new names</span>
+            </div>
+          </div>
+
+          <div id="masterSelectors" class="selectors-row hidden">
+            <div class="select-box" id="masterSheetWrap">
+              <label for="masterSheetSelect">Master Sheet</label>
+              <select id="masterSheetSelect"></select>
+            </div>
+            <div class="select-box">
+              <label for="masterColSelect">Official Group Column</label>
+              <select id="masterColSelect"></select>
+            </div>
+            <div class="select-box" id="masterMemberWrap">
+              <label for="masterMemberSelect">Known Members Column (optional)</label>
+              <select id="masterMemberSelect"></select>
+            </div>
+            <div class="select-box clear-wrap">
+              <label>&nbsp;</label>
+              <button type="button" id="clearMasterBtn" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Settings Panel (Collapsed by Default) -->
+      <div class="settings-wrapper">
+        <button type="button" id="settingsToggleBtn" class="settings-toggle" aria-expanded="false">
+          <span id="settingsArrow">&#9654;</span> Settings &amp; Editable Word Lists
+          <span class="muted">(Fuzzy threshold: <span id="badgeThreshold">90</span>%, Min family: <span id="badgeMinFamily">2</span>, Suffix: <span id="badgeSuffix">Never</span>)</span>
+        </button>
+
+        <div id="settingsPanel" class="settings-panel hidden">
+          <div class="settings-controls">
+            <div class="control-item">
+              <label for="fuzzyThreshold">Fuzzy Match Threshold (%)</label>
+              <div class="range-row">
+                <input type="range" id="fuzzyThresholdRange" min="60" max="100" value="90" />
+                <input type="number" id="fuzzyThreshold" min="50" max="100" value="90" />
+              </div>
+              <small class="muted">RapidFuzz matching on distinctive brand part only (default 90)</small>
+            </div>
+
+            <div class="control-item">
+              <label for="minFamilySize">Minimum Family Size</label>
+              <input type="number" id="minFamilySize" min="2" max="20" value="2" />
+              <small class="muted">Minimum unique variants needed to form a group (default 2)</small>
+            </div>
+
+            <div class="control-item">
+              <label for="suffixMode">Include Suffix in Parent Name</label>
+              <select id="suffixMode">
+                <option value="Never" selected>Never (clean brand name)</option>
+                <option value="Auto">Auto (keep PVT LTD / LTD if &ge;50% share it)</option>
+                <option value="Always">Always (keep most common family suffix)</option>
+              </select>
+              <small class="muted">Singletons always keep cleaned full name for review</small>
+            </div>
+          </div>
+
+          <div class="lists-section">
+            <div class="lists-header">
+              <div class="tabs" role="tablist">
+                <button type="button" class="tab-btn active" data-list="generic_words">Generic Words</button>
+                <button type="button" class="tab-btn" data-list="geography">Geography</button>
+                <button type="button" class="tab-btn" data-list="legal_suffixes">Legal Suffixes</button>
+                <button type="button" class="tab-btn" data-list="branch_words">Branch Words</button>
+              </div>
+              <div class="lists-actions">
+                <button type="button" id="reloadConfigBtn" class="btn btn-ghost btn-sm">Reload /config</button>
+                <button type="button" id="saveConfigBtn" class="btn btn-secondary btn-sm">Save to /config</button>
+                <span id="configStatusMsg" class="config-status"></span>
+              </div>
+            </div>
+            <textarea id="configEditor" rows="7" spellcheck="false" placeholder="One term per line..."></textarea>
+            <small class="muted">Changes apply immediately on next run. Click "Save to /config" to persist across restarts.</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button type="button" id="extractBtn" class="btn btn-primary" disabled>
+          Extract Parent Names
+        </button>
+        <label class="checkbox-label">
+          <input type="checkbox" id="saveNewGroupsCheckbox" checked />
+          Save new groups to registry
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="previewOnlyCheckbox" />
+          Preview only (do not save)
+        </label>
+        <span id="extractSpinner" class="spinner hidden">Processing...</span>
+      </div>
+      <p id="registryStatus" class="muted registry-status">Registry: loading...</p>
+    </section>
+
+    <section id="registrySection" class="card registry-card hidden">
+      <div class="registry-header">
+        <div>
+          <h2>Group Management</h2>
+          <p class="muted">Rename, merge, or remove auto-created groups. Master groups cannot be deleted.</p>
+        </div>
+        <button type="button" id="refreshRegistryBtn" class="btn btn-ghost btn-sm">Refresh groups</button>
+      </div>
+
+      <div class="registry-management-grid">
+        <div class="registry-form">
+          <label for="renameGroupSelect">Rename group</label>
+          <select id="renameGroupSelect"></select>
+          <input type="text" id="renamedGroupInput" placeholder="New group name" />
+          <button type="button" id="renameGroupBtn" class="btn btn-secondary btn-sm">Rename</button>
+        </div>
+        <div class="registry-form">
+          <label for="mergeSourceSelect">Merge groups (keep survivor name)</label>
+          <select id="mergeSourceSelect"></select>
+          <select id="mergeSurvivorSelect"></select>
+          <button type="button" id="mergeGroupsBtn" class="btn btn-secondary btn-sm">Merge</button>
+        </div>
+        <div class="registry-form">
+          <label for="removeGroupSelect">Remove auto-created group</label>
+          <select id="removeGroupSelect"></select>
+          <button type="button" id="removeGroupBtn" class="btn btn-secondary btn-sm">Remove</button>
+        </div>
+      </div>
+      <span id="registryManagementFeedback" class="config-status"></span>
+
+      <div class="table-scroll registry-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Group Name</th>
+              <th>Source</th>
+              <th>Times Used</th>
+              <th>Members</th>
+            </tr>
+          </thead>
+          <tbody id="registryGroupsBody"></tbody>
+        </table>
+      </div>
+      <div class="registry-table-actions">
+        <button type="button" id="toggleAllRegistryGroupsBtn" class="btn btn-ghost btn-sm" aria-expanded="false">
+          Show all registry groups
+        </button>
+      </div>
+    </section>
+
+    <!-- Summary Bar -->
+    <section id="resultsSection" class="hidden">
+      <div class="summary-bar">
+        <div class="stat-card" data-status-card="All" title="Click to show all rows">
+          <span class="stat-label">Total Rows</span>
+          <span class="stat-value" id="statTotalRows">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Unique Names</span>
+          <span class="stat-value" id="statUniqueNames">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Parents Found</span>
+          <span class="stat-value" id="statParentsFound">0</span>
+        </div>
+        <div class="stat-card stat-clickable stat-master" data-status-card="Matched to master" title="Click to filter Matched to master">
+          <span class="stat-label">Matched to master</span>
+          <span class="stat-value" id="statMatchedMaster">0</span>
+        </div>
+        <div class="stat-card stat-clickable stat-auto-created" data-status-card="Matched to auto-created group" title="Click to filter Matched to auto-created group">
+          <span class="stat-label">Matched to auto-created group</span>
+          <span class="stat-value" id="statMatchedAutoCreated">0</span>
+        </div>
+        <div class="stat-card stat-clickable stat-standalone" data-status-card="Standalone" title="Click to filter Standalone">
+          <span class="stat-label">Standalone</span>
+          <span class="stat-value" id="statStandalone">0</span>
+        </div>
+        <div class="stat-card stat-clickable stat-review" id="reviewStatCard" data-status-card="Needs Review" title="Click to filter Needs Review">
+          <span class="stat-label">Needs Review</span>
+          <span class="stat-value" id="statNeedsReview">0</span>
+        </div>
+        <div class="summary-actions">
+          <span id="elapsedLabel" class="muted"></span>
+          <button type="button" id="acceptStandaloneBtn" class="btn btn-secondary">
+            Accept all Standalone
+          </button>
+          <button type="button" id="downloadBtn" class="btn btn-success">
+            Download Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview Table Card -->
+      <section class="card table-card">
+        <div class="table-toolbar">
+          <div class="filter-group">
+            <input type="search" id="searchInput" placeholder="Search agent, parent, or reason..." />
+            <select id="statusFilter">
+              <option value="All">All Statuses</option>
+              <option value="Needs Review">Needs Review</option>
+              <option value="Matched to master">Matched to master</option>
+              <option value="Matched to auto-created group">Matched to auto-created group</option>
+              <option value="Standalone">Standalone</option>
+            </select>
+            <select id="confidenceFilter">
+              <option value="All">All Confidence</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <label class="checkbox-label">
+              <input type="checkbox" id="reviewOnlyCheckbox" checked />
+              Needs Review only
+            </label>
+          </div>
+
+          <div class="edit-option">
+            <span id="actionFeedback" class="config-status"></span>
+            <label class="checkbox-label" title="When editing a Parent Name cell, update every row with the exact same original agent name">
+              <input type="checkbox" id="applyAllSameAgent" checked />
+              Apply edits to matching agent rows
+            </label>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table id="previewTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="pageInfo" class="muted">Showing 0–0 of 0</span>
+          <div class="page-buttons">
+            <button type="button" id="prevPageBtn" class="btn btn-ghost btn-sm" disabled>&larr; Prev</button>
+            <button type="button" id="nextPageBtn" class="btn btn-ghost btn-sm" disabled>Next &rarr;</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

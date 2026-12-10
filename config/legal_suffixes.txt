@@ -1,0 +1,87 @@
+# Legal entity suffixes (one per line, uppercase, punctuation replaced by spaces).
+# Multi-word suffixes are matched longest-first. Lines starting with # are ignored.
+
+CO LTD
+CO LIMITED
+PVT LTD
+PRIVATE LIMITED
+PTY LTD
+SDN BHD
+SP Z OO
+SP Z O O
+P Z OO
+P Z O O
+SPOL SRO
+SPOL S R O
+GES MBH
+GES M B H
+GESELLSCHAFT MBH
+GESELLSCHAFT M B H
+SA DE CV
+S A DE C V
+S DE RL
+S A R L
+S M S A
+SM SA
+S P A
+S R L
+S R O
+S A C
+S L U
+S A U
+D O O
+B V
+N V
+K K
+S A
+S L
+A S
+LTD
+LIMITED
+PVT
+PRIVATE
+LLC
+LLP
+INC
+INCORPORATED
+CORP
+CORPORATION
+CO
+COMPANY
+GMBH
+MBH
+AG
+SA
+SAS
+SL
+SLU
+SAU
+SAC
+SRL
+SRO
+SPA
+BV
+NV
+PTE
+PTY
+SDN
+BHD
+KFT
+EOOD
+DOO
+DOOEL
+KK
+KG
+OHG
+PLC
+MMC
+LTDA
+LIMITADA
+SARL
+DMCC
+SE
+UG
+TIC
+CIA
+Z O O
+
